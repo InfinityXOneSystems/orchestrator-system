@@ -4,24 +4,40 @@ import NotFound from "@/pages/NotFound";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-
-// Pages
 import Home from "./pages/Home";
 
-// Admin - Infinity Matrix Dashboard
+// Admin Pages
 import AdminPage from "./pages/admin/AdminPage";
+
+// Platform Pages
+import AgentBuilder from "./pages/AgentBuilder";
+import VisionCortex from "./pages/VisionCortex";
+import AutoBuilder from "./pages/AutoBuilder";
+import Predict from "./pages/Predict";
+import Technology from "./pages/Technology";
+import Investor from "./pages/Investor";
+import Onboarding from "./pages/Onboarding";
+import Demo from "./pages/Demo";
 
 function Router() {
   return (
     <Switch>
-      {/* Public Routes */}
+      {/* Public Pages */}
       <Route path="/" component={Home} />
+      <Route path="/agent-builder" component={AgentBuilder} />
+      <Route path="/vision-cortex" component={VisionCortex} />
+      <Route path="/auto-builder" component={AutoBuilder} />
+      <Route path="/predict" component={Predict} />
+      <Route path="/technology" component={Technology} />
+      <Route path="/investor" component={Investor} />
+      <Route path="/onboarding" component={Onboarding} />
+      <Route path="/demo" component={Demo} />
       
-      {/* Admin - Infinity Matrix Dashboard (Self-contained with sidebar) */}
+      {/* Admin Control Plane */}
       <Route path="/admin" component={AdminPage} />
       <Route path="/admin/:tab" component={AdminPage} />
       
-      {/* 404 */}
+      {/* Fallback */}
       <Route path="/404" component={NotFound} />
       <Route component={NotFound} />
     </Switch>
