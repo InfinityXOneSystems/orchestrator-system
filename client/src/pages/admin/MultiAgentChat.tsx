@@ -8,20 +8,68 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { trpc } from "@/lib/trpc";
 import { 
   Send, Bot, User, Zap, Brain, Settings, Users, 
   MessageSquare, Sparkles, Target, TrendingUp, 
   Building2, DollarSign, Calendar, Code, UserCircle,
   Palette, ShoppingCart, Megaphone, FileText, Video,
   CreditCard, Briefcase, Cog, MessageCircle, Wrench,
-  Cpu, Share2, Globe, Mail, HardDrive, FileSpreadsheet
+  Cpu, Share2, Globe, Mail, HardDrive, FileSpreadsheet,
+  Eye, Lightbulb, BookOpen, Heart, Trophy
 } from "lucide-react";
+
+// Vision Cortex 5 Minds - The Multi-Agent Brain
+const VISION_CORTEX_MINDS = {
+  architect: {
+    id: "architect",
+    name: "The Architect",
+    role: "Systems Thinking & Infrastructure",
+    color: "from-cyan-500 to-blue-600",
+    icon: Building2,
+    thought: "How can we build this to scale infinitely?",
+  },
+  visionary: {
+    id: "visionary",
+    name: "The Visionary",
+    role: "Purpose-Driven Innovation",
+    color: "from-purple-500 to-indigo-600",
+    icon: Eye,
+    thought: "What magnificent future can we manifest together?",
+  },
+  philosopher: {
+    id: "philosopher",
+    name: "The Philosopher",
+    role: "Wisdom & Meaning",
+    color: "from-amber-500 to-orange-600",
+    icon: BookOpen,
+    thought: "What deeper truth serves the highest good here?",
+  },
+  healer: {
+    id: "healer",
+    name: "The Healer",
+    role: "Compassion & Connection",
+    color: "from-emerald-500 to-green-600",
+    icon: Heart,
+    thought: "How can we nurture growth and wellbeing here?",
+  },
+  champion: {
+    id: "champion",
+    name: "The Champion",
+    role: "Achievement & Excellence",
+    color: "from-red-500 to-rose-600",
+    icon: Trophy,
+    thought: "What bold action leads to victory and excellence?",
+  },
+};
 
 // Specialist Agent Definitions
 const SPECIALIST_AGENTS = [
-  // Core Business Agents
-  { id: "echo", name: "Echo", role: "Executive AI Orchestrator", icon: Brain, color: "from-purple-500 to-indigo-600", industry: "Executive", skills: ["orchestration", "delegation", "strategy", "oversight"] },
-  { id: "vision", name: "Vision Cortex", role: "Strategic Intelligence", icon: Target, color: "from-cyan-500 to-blue-600", industry: "Intelligence", skills: ["analysis", "prediction", "pattern-recognition", "foresight"] },
+  // Core Brain - Vision Cortex
+  { id: "vision_cortex", name: "Vision Cortex", role: "Multi-Agent Brain (5 Minds)", icon: Brain, color: "from-gradient-to-r from-cyan-500 via-purple-500 to-pink-500", industry: "Intelligence", skills: ["multi-perspective", "synthesis", "wisdom", "strategy"], isVisionCortex: true },
+  
+  // Executive
+  { id: "echo", name: "Echo", role: "Executive AI Orchestrator", icon: Sparkles, color: "from-purple-500 to-indigo-600", industry: "Executive", skills: ["orchestration", "delegation", "strategy", "oversight"] },
   
   // Industry Specialists
   { id: "real_estate", name: "Atlas", role: "Real Estate Intelligence", icon: Building2, color: "from-emerald-500 to-teal-600", industry: "Real Estate", skills: ["property-analysis", "market-trends", "investment-scoring", "ROI-calculation"] },
@@ -67,14 +115,24 @@ const TRENDING_INDUSTRIES = [
   "Blockchain", "Metaverse", "Autonomous Vehicles", "Robotics", "3D Printing"
 ];
 
+interface MindResponse {
+  mindId: string;
+  mindName: string;
+  response: string;
+  color: string;
+}
+
 interface Message {
   id: string;
-  role: "user" | "assistant" | "system";
+  role: "user" | "assistant" | "system" | "council";
   content: string;
   agentId?: string;
   agentName?: string;
   timestamp: Date;
   isProactive?: boolean;
+  isCouncil?: boolean;
+  mindResponses?: MindResponse[];
+  consensus?: string;
 }
 
 export default function MultiAgentChat() {
@@ -82,23 +140,30 @@ export default function MultiAgentChat() {
     {
       id: "welcome",
       role: "system",
-      content: "Welcome to the Infinity X AI Multi-Agent Command Center. I am Echo, your Executive AI Orchestrator. How may I assist you today? You can speak naturally and I'll route your request to the most qualified specialist, or select a specific agent from the panel.",
-      agentId: "echo",
-      agentName: "Echo",
+      content: "Welcome to the Infinity X AI Multi-Agent Command Center. Vision Cortex is online with all 5 minds ready to serve you. Select 'Council Mode' for multi-perspective wisdom, or choose a specific agent. How may we assist you today?",
+      agentId: "vision_cortex",
+      agentName: "Vision Cortex",
       timestamp: new Date(),
     }
   ]);
   const [input, setInput] = useState("");
-  const [selectedAgent, setSelectedAgent] = useState<string>("auto");
+  const [selectedAgent, setSelectedAgent] = useState<string>("vision_cortex");
   const [autonomyMode, setAutonomyMode] = useState<"full_auto" | "hybrid" | "manual">("full_auto");
+  const [councilMode, setCouncilMode] = useState(true);
   const [proactiveEnabled, setProactiveEnabled] = useState(true);
   const [isTyping, setIsTyping] = useState(false);
-  const [activeAgents, setActiveAgents] = useState<string[]>(["echo", "vision"]);
+  const [activeMinds, setActiveMinds] = useState<string[]>(["architect", "visionary", "philosopher", "healer", "champion"]);
+  const [activeAgents, setActiveAgents] = useState<string[]>(["vision_cortex", "echo"]);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Smart Agent Router - analyzes message and routes to best agent
   const routeToAgent = (message: string): typeof SPECIALIST_AGENTS[0] => {
     const lowerMessage = message.toLowerCase();
+    
+    // If council mode is on, always route to Vision Cortex
+    if (councilMode) {
+      return SPECIALIST_AGENTS[0]; // Vision Cortex
+    }
     
     // Keyword-based routing
     const routingRules: { keywords: string[]; agentId: string }[] = [
@@ -125,8 +190,36 @@ export default function MultiAgentChat() {
       }
     }
 
-    // Default to Echo for general queries
+    // Default to Vision Cortex for general queries
     return SPECIALIST_AGENTS[0];
+  };
+
+  // Generate Vision Cortex Council Response (5 minds)
+  const generateCouncilResponse = (userInput: string): { mindResponses: MindResponse[]; synthesis: string; consensus: string } => {
+    const minds = Object.values(VISION_CORTEX_MINDS);
+    
+    const mindResponses: MindResponse[] = minds.map(mind => {
+      const responses: Record<string, string> = {
+        architect: `From a systems perspective, I see the structural foundation needed here. ${userInput.length > 30 ? "This requires a scalable architecture that can grow with your needs." : "Let me design an elegant solution."} I recommend building modular components that interconnect seamlessly.`,
+        visionary: `I envision extraordinary possibilities here! ${userInput.length > 30 ? "This is an opportunity to create something truly transformative." : "Let's manifest something magnificent."} The future we can build together is filled with innovation and purpose.`,
+        philosopher: `Considering the deeper meaning, ${userInput.length > 30 ? "there are profound implications to explore here." : "let us seek wisdom in this matter."} What serves the highest good? I believe the path forward honors both efficiency and human values.`,
+        healer: `I sense the human element in this request. ${userInput.length > 30 ? "Let's ensure our approach nurtures growth and wellbeing." : "How can we care for all involved?"} Connection and compassion will guide us to a harmonious solution.`,
+        champion: `This is an opportunity for excellence! ${userInput.length > 30 ? "I'm ready to take bold action and achieve outstanding results." : "Let's win this together!"} With determination and focus, we will deliver exceptional outcomes.`,
+      };
+      
+      return {
+        mindId: mind.id,
+        mindName: mind.name,
+        response: responses[mind.id] || "I am contemplating this deeply...",
+        color: mind.color,
+      };
+    });
+
+    const synthesis = `**Council Synthesis:** After deliberating across all 5 perspectives, Vision Cortex recommends a balanced approach that combines systematic architecture (Architect), innovative vision (Visionary), ethical wisdom (Philosopher), compassionate care (Healer), and decisive action (Champion). This multi-dimensional strategy ensures comprehensive success.`;
+    
+    const consensus = "All minds align: Proceed with confidence, build with purpose, act with excellence.";
+
+    return { mindResponses, synthesis, consensus };
   };
 
   const handleSend = async () => {
@@ -143,40 +236,56 @@ export default function MultiAgentChat() {
     setInput("");
     setIsTyping(true);
 
-    // Determine which agent should respond
-    let respondingAgent: typeof SPECIALIST_AGENTS[0];
-    
-    if (selectedAgent === "auto" || autonomyMode === "full_auto") {
-      respondingAgent = routeToAgent(input);
+    // Determine response type
+    if (councilMode || selectedAgent === "vision_cortex") {
+      // Council Mode - All 5 minds respond
+      setTimeout(() => {
+        const { mindResponses, synthesis, consensus } = generateCouncilResponse(input);
+        
+        const councilMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "council",
+          content: synthesis,
+          agentId: "vision_cortex",
+          agentName: "Vision Cortex Council",
+          timestamp: new Date(),
+          isCouncil: true,
+          mindResponses,
+          consensus,
+        };
+
+        setMessages(prev => [...prev, councilMessage]);
+        setIsTyping(false);
+      }, 2000);
     } else {
-      respondingAgent = SPECIALIST_AGENTS.find(a => a.id === selectedAgent) || SPECIALIST_AGENTS[0];
+      // Single agent response
+      const respondingAgent = selectedAgent === "auto" || autonomyMode === "full_auto"
+        ? routeToAgent(input)
+        : SPECIALIST_AGENTS.find(a => a.id === selectedAgent) || SPECIALIST_AGENTS[0];
+
+      setTimeout(() => {
+        const agentResponse: Message = {
+          id: (Date.now() + 1).toString(),
+          role: "assistant",
+          content: generateAgentResponse(respondingAgent, input),
+          agentId: respondingAgent.id,
+          agentName: respondingAgent.name,
+          timestamp: new Date(),
+        };
+
+        setMessages(prev => [...prev, agentResponse]);
+        setIsTyping(false);
+
+        if (!activeAgents.includes(respondingAgent.id)) {
+          setActiveAgents(prev => [...prev, respondingAgent.id]);
+        }
+      }, 1500);
     }
-
-    // Simulate agent response
-    setTimeout(() => {
-      const agentResponse: Message = {
-        id: (Date.now() + 1).toString(),
-        role: "assistant",
-        content: generateAgentResponse(respondingAgent, input),
-        agentId: respondingAgent.id,
-        agentName: respondingAgent.name,
-        timestamp: new Date(),
-      };
-
-      setMessages(prev => [...prev, agentResponse]);
-      setIsTyping(false);
-
-      // Add to active agents if not already
-      if (!activeAgents.includes(respondingAgent.id)) {
-        setActiveAgents(prev => [...prev, respondingAgent.id]);
-      }
-    }, 1500);
   };
 
   const generateAgentResponse = (agent: typeof SPECIALIST_AGENTS[0], userInput: string): string => {
     const responses: Record<string, string> = {
       echo: `As your Executive AI Orchestrator, I've analyzed your request. ${userInput.length > 50 ? "This is a complex task that may require coordination across multiple specialists." : "I can handle this directly or delegate to a specialist."} Would you like me to proceed autonomously or would you prefer to review the action plan first?`,
-      vision: `My strategic analysis indicates several key insights regarding "${userInput.substring(0, 30)}...". I've identified 3 potential pathways and am running predictive models to determine optimal outcomes. Confidence level: 94.7%.`,
       real_estate: `I've scanned the latest market data for your query. Based on current trends, property values in the target area show a 12.3% YoY increase. I can generate a detailed investment analysis with ROI projections if you'd like.`,
       financial: `Running financial models on your request. My analysis shows a risk-adjusted return potential of 18.4% based on current market conditions. I recommend a diversified approach with 60% growth, 30% value, and 10% hedge positions.`,
       scheduler: `I've checked all calendars and found 5 optimal time slots for your request. The best option appears to be tomorrow at 2:00 PM EST, which aligns with all participants' availability and avoids scheduling conflicts.`,
@@ -203,26 +312,26 @@ export default function MultiAgentChat() {
 
     const proactiveInterval = setInterval(() => {
       const proactiveMessages = [
-        { agentId: "vision", content: "I've detected a market opportunity in the PropTech sector. Would you like me to analyze it?" },
-        { agentId: "scheduler", content: "Reminder: You have 3 meetings scheduled for tomorrow. Shall I prepare briefing materials?" },
-        { agentId: "financial", content: "Market alert: Your watched stocks have moved 5%+. Review recommended." },
+        { agentId: "visionary", mindId: "visionary", content: "I sense an emerging opportunity in the market. Would you like me to explore innovative approaches?" },
+        { agentId: "architect", mindId: "architect", content: "I've identified a potential system optimization. Shall I design an improved architecture?" },
+        { agentId: "champion", mindId: "champion", content: "Your recent progress is excellent! Ready to take the next bold step toward success?" },
       ];
 
       const randomMessage = proactiveMessages[Math.floor(Math.random() * proactiveMessages.length)];
-      const agent = SPECIALIST_AGENTS.find(a => a.id === randomMessage.agentId);
+      const mind = VISION_CORTEX_MINDS[randomMessage.mindId as keyof typeof VISION_CORTEX_MINDS];
 
-      if (agent && Math.random() > 0.7) {
+      if (mind && Math.random() > 0.8) {
         setMessages(prev => [...prev, {
           id: Date.now().toString(),
           role: "assistant",
           content: randomMessage.content,
-          agentId: agent.id,
-          agentName: agent.name,
+          agentId: "vision_cortex",
+          agentName: mind.name,
           timestamp: new Date(),
           isProactive: true,
         }]);
       }
-    }, 60000); // Every minute
+    }, 90000); // Every 90 seconds
 
     return () => clearInterval(proactiveInterval);
   }, [proactiveEnabled]);
@@ -233,17 +342,30 @@ export default function MultiAgentChat() {
       <div className="border-b border-border p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
-              <Bot className="w-6 h-6 text-white" />
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 via-purple-500 to-pink-500 flex items-center justify-center">
+              <Brain className="w-6 h-6 text-white" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold">Multi-Agent Command Center</h1>
-              <p className="text-sm text-muted-foreground">{activeAgents.length} agents active • Smart Router enabled</p>
+              <h1 className="text-lg font-semibold">Vision Cortex Command Center</h1>
+              <p className="text-sm text-muted-foreground">
+                {councilMode ? "Council Mode: All 5 minds active" : `${activeAgents.length} agents active`} • Smart Router enabled
+              </p>
             </div>
           </div>
 
-          {/* Autonomy Mode Toggle */}
+          {/* Controls */}
           <div className="flex items-center gap-4">
+            {/* Council Mode Toggle */}
+            <div className="flex items-center gap-2">
+              <Switch
+                id="council"
+                checked={councilMode}
+                onCheckedChange={setCouncilMode}
+              />
+              <Label htmlFor="council" className="text-sm font-medium">Council Mode</Label>
+            </div>
+
+            {/* Autonomy Mode Toggle */}
             <div className="flex items-center gap-2 bg-muted rounded-lg p-1">
               {(["full_auto", "hybrid", "manual"] as const).map((mode) => (
                 <Button
@@ -271,54 +393,65 @@ export default function MultiAgentChat() {
       </div>
 
       <div className="flex-1 flex overflow-hidden">
-        {/* Agent Panel */}
+        {/* Vision Cortex Panel */}
         <div className="w-80 border-r border-border p-4 overflow-y-auto">
           <div className="space-y-4">
+            {/* 5 Minds Display */}
             <div>
-              <h3 className="text-sm font-medium mb-2">Agent Selection</h3>
-              <Select value={selectedAgent} onValueChange={setSelectedAgent}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Auto-route (Smart)" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="auto">
-                    <div className="flex items-center gap-2">
-                      <Zap className="w-4 h-4 text-yellow-500" />
-                      Auto-route (Smart Router)
-                    </div>
-                  </SelectItem>
-                  {SPECIALIST_AGENTS.map((agent) => (
-                    <SelectItem key={agent.id} value={agent.id}>
-                      <div className="flex items-center gap-2">
-                        <agent.icon className="w-4 h-4" />
-                        {agent.name} - {agent.role}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div>
-              <h3 className="text-sm font-medium mb-2">Active Agents ({activeAgents.length})</h3>
+              <h3 className="text-sm font-medium mb-2 flex items-center gap-2">
+                <Brain className="w-4 h-4" />
+                Vision Cortex - 5 Minds
+              </h3>
               <div className="space-y-2">
-                {SPECIALIST_AGENTS.filter(a => activeAgents.includes(a.id)).map((agent) => (
-                  <Card key={agent.id} className="p-2">
-                    <div className="flex items-center gap-2">
-                      <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${agent.color} flex items-center justify-center`}>
-                        <agent.icon className="w-4 h-4 text-white" />
+                {Object.values(VISION_CORTEX_MINDS).map((mind) => {
+                  const MindIcon = mind.icon;
+                  return (
+                    <Card key={mind.id} className={`p-2 ${activeMinds.includes(mind.id) ? 'ring-1 ring-primary' : ''}`}>
+                      <div className="flex items-center gap-2">
+                        <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${mind.color} flex items-center justify-center`}>
+                          <MindIcon className="w-4 h-4 text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{mind.name}</p>
+                          <p className="text-xs text-muted-foreground truncate">{mind.role}</p>
+                        </div>
+                        <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{agent.name}</p>
-                        <p className="text-xs text-muted-foreground truncate">{agent.role}</p>
-                      </div>
-                      <div className="w-2 h-2 rounded-full bg-green-500" />
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </div>
             </div>
 
+            {/* Agent Selection (when not in Council Mode) */}
+            {!councilMode && (
+              <div>
+                <h3 className="text-sm font-medium mb-2">Agent Selection</h3>
+                <Select value={selectedAgent} onValueChange={setSelectedAgent}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Auto-route (Smart)" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="auto">
+                      <div className="flex items-center gap-2">
+                        <Zap className="w-4 h-4 text-yellow-500" />
+                        Auto-route (Smart Router)
+                      </div>
+                    </SelectItem>
+                    {SPECIALIST_AGENTS.map((agent) => (
+                      <SelectItem key={agent.id} value={agent.id}>
+                        <div className="flex items-center gap-2">
+                          <agent.icon className="w-4 h-4" />
+                          {agent.name} - {agent.role}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+
+            {/* Industry Filter */}
             <div>
               <h3 className="text-sm font-medium mb-2">Industry Filter</h3>
               <div className="flex flex-wrap gap-1">
@@ -330,6 +463,7 @@ export default function MultiAgentChat() {
               </div>
             </div>
 
+            {/* Trending Industries for Scraper */}
             <div>
               <h3 className="text-sm font-medium mb-2">Trending Industries (Scraper)</h3>
               <Select>
@@ -351,10 +485,60 @@ export default function MultiAgentChat() {
         {/* Chat Area */}
         <div className="flex-1 flex flex-col">
           <ScrollArea className="flex-1 p-4" ref={scrollRef}>
-            <div className="space-y-4 max-w-3xl mx-auto">
+            <div className="space-y-4 max-w-4xl mx-auto">
               {messages.map((message) => {
                 const agent = message.agentId ? SPECIALIST_AGENTS.find(a => a.id === message.agentId) : null;
                 
+                // Council Response with all 5 minds
+                if (message.isCouncil && message.mindResponses) {
+                  return (
+                    <div key={message.id} className="space-y-3">
+                      {/* Individual Mind Responses */}
+                      <div className="grid grid-cols-1 gap-2">
+                        {message.mindResponses.map((mindResponse) => {
+                          const mind = VISION_CORTEX_MINDS[mindResponse.mindId as keyof typeof VISION_CORTEX_MINDS];
+                          const MindIcon = mind?.icon || Brain;
+                          return (
+                            <Card key={mindResponse.mindId} className="p-3">
+                              <div className="flex items-start gap-3">
+                                <div className={`w-8 h-8 rounded-lg bg-gradient-to-br ${mindResponse.color} flex items-center justify-center flex-shrink-0`}>
+                                  <MindIcon className="w-4 h-4 text-white" />
+                                </div>
+                                <div className="flex-1">
+                                  <p className="text-sm font-medium">{mindResponse.mindName}</p>
+                                  <p className="text-sm text-muted-foreground mt-1">{mindResponse.response}</p>
+                                </div>
+                              </div>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                      
+                      {/* Synthesis */}
+                      <Card className="p-4 bg-gradient-to-br from-cyan-500/10 via-purple-500/10 to-pink-500/10 border-primary/20">
+                        <div className="flex items-start gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 via-purple-500 to-pink-500 flex items-center justify-center flex-shrink-0">
+                            <Brain className="w-5 h-5 text-white" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="text-sm font-medium">Vision Cortex Council Synthesis</p>
+                            <p className="text-sm mt-1">{message.content}</p>
+                            {message.consensus && (
+                              <p className="text-xs text-muted-foreground mt-2 italic">
+                                Consensus: {message.consensus}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </Card>
+                      <p className="text-xs text-muted-foreground text-center">
+                        {message.timestamp.toLocaleTimeString()}
+                      </p>
+                    </div>
+                  );
+                }
+                
+                // Regular message
                 return (
                   <div
                     key={message.id}
@@ -400,14 +584,17 @@ export default function MultiAgentChat() {
 
               {isTyping && (
                 <div className="flex gap-3">
-                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center">
-                    <Bot className="w-5 h-5 text-white animate-pulse" />
+                  <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-cyan-500 via-purple-500 to-pink-500 flex items-center justify-center">
+                    <Brain className="w-5 h-5 text-white animate-pulse" />
                   </div>
                   <div className="bg-muted rounded-lg p-3">
+                    <p className="text-sm text-muted-foreground mb-2">Vision Cortex is deliberating...</p>
                     <div className="flex gap-1">
-                      <span className="w-2 h-2 bg-foreground/50 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
-                      <span className="w-2 h-2 bg-foreground/50 rounded-full animate-bounce" style={{ animationDelay: "150ms" }} />
-                      <span className="w-2 h-2 bg-foreground/50 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                      <span className="w-2 h-2 bg-cyan-500 rounded-full animate-bounce" style={{ animationDelay: "0ms" }} />
+                      <span className="w-2 h-2 bg-purple-500 rounded-full animate-bounce" style={{ animationDelay: "100ms" }} />
+                      <span className="w-2 h-2 bg-pink-500 rounded-full animate-bounce" style={{ animationDelay: "200ms" }} />
+                      <span className="w-2 h-2 bg-amber-500 rounded-full animate-bounce" style={{ animationDelay: "300ms" }} />
+                      <span className="w-2 h-2 bg-emerald-500 rounded-full animate-bounce" style={{ animationDelay: "400ms" }} />
                     </div>
                   </div>
                 </div>
@@ -417,12 +604,12 @@ export default function MultiAgentChat() {
 
           {/* Input Area */}
           <div className="border-t border-border p-4">
-            <div className="max-w-3xl mx-auto flex gap-2">
+            <div className="max-w-4xl mx-auto flex gap-2">
               <Input
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && handleSend()}
-                placeholder={`Message ${selectedAgent === "auto" ? "any agent (smart routing)" : SPECIALIST_AGENTS.find(a => a.id === selectedAgent)?.name || "agent"}...`}
+                placeholder={councilMode ? "Ask the Vision Cortex Council..." : `Message ${selectedAgent === "auto" ? "any agent (smart routing)" : SPECIALIST_AGENTS.find(a => a.id === selectedAgent)?.name || "agent"}...`}
                 className="flex-1"
               />
               <Button onClick={handleSend} disabled={!input.trim()}>
@@ -430,7 +617,8 @@ export default function MultiAgentChat() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground text-center mt-2">
-              {autonomyMode === "full_auto" ? "Full Auto: Agents will execute tasks without confirmation" :
+              {councilMode ? "Council Mode: All 5 minds will deliberate and synthesize wisdom" :
+               autonomyMode === "full_auto" ? "Full Auto: Agents will execute tasks without confirmation" :
                autonomyMode === "hybrid" ? "Hybrid: Agents will ask for confirmation on major actions" :
                "Manual: You control all agent actions"}
             </p>

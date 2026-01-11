@@ -37,15 +37,15 @@ function Router() {
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/demo" component={Demo} />
       
-      {/* Admin Control Plane - Main Dashboard */}
-      <Route path="/admin" component={AdminPage} />
-      <Route path="/admin/:tab" component={AdminPage} />
-      
-      {/* Admin Sub-Pages */}
+      {/* Admin Sub-Pages - Must be before :tab pattern */}
       <Route path="/admin/multi-agent-chat" component={MultiAgentChat} />
       <Route path="/admin/agent-builder" component={NoCodeAgentBuilder} />
       <Route path="/admin/scraper" component={NoCodeScraper} />
       <Route path="/admin/control-plane" component={ControlPlane} />
+      
+      {/* Admin Control Plane - Main Dashboard */}
+      <Route path="/admin" component={AdminPage} />
+      <Route path="/admin/:tab" component={AdminPage} />
       
       {/* Fallback */}
       <Route path="/404" component={NotFound} />
