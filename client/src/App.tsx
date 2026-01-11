@@ -8,6 +8,10 @@ import Home from "./pages/Home";
 
 // Admin Pages
 import AdminPage from "./pages/admin/AdminPage";
+import MultiAgentChat from "./pages/admin/MultiAgentChat";
+import NoCodeAgentBuilder from "./pages/admin/NoCodeAgentBuilder";
+import NoCodeScraper from "./pages/admin/NoCodeScraper";
+import ControlPlane from "./pages/admin/ControlPlane";
 
 // Platform Pages
 import AgentBuilder from "./pages/AgentBuilder";
@@ -33,9 +37,15 @@ function Router() {
       <Route path="/onboarding" component={Onboarding} />
       <Route path="/demo" component={Demo} />
       
-      {/* Admin Control Plane */}
+      {/* Admin Control Plane - Main Dashboard */}
       <Route path="/admin" component={AdminPage} />
       <Route path="/admin/:tab" component={AdminPage} />
+      
+      {/* Admin Sub-Pages */}
+      <Route path="/admin/multi-agent-chat" component={MultiAgentChat} />
+      <Route path="/admin/agent-builder" component={NoCodeAgentBuilder} />
+      <Route path="/admin/scraper" component={NoCodeScraper} />
+      <Route path="/admin/control-plane" component={ControlPlane} />
       
       {/* Fallback */}
       <Route path="/404" component={NotFound} />
